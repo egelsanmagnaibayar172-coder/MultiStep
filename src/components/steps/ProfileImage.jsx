@@ -11,87 +11,69 @@ export default function ProfileImage({
   handlePrev,
 }) {
   const [preview, setPreview] = useState(null);
-
-  // ✅ Error object
   const [error, setError] = useState({});
+  const [isDragging, setIsDragging] = useState(false);
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-
+  const handleFile = (file) => {
     if (!file) {
-      setError((prev) => ({
-        ...prev,
-        profile: "Зураг оруулна уу",
-      }));
+      setError({ ...error, profile: "Зураг оруулна уу" });
       return;
     }
 
     setPreview(URL.createObjectURL(file));
     setFormValues({ ...formValues, profile: file });
-
-    // зураг оруулсан бол error арилгана
-    setError((prev) => ({ ...prev, profile: "" }));
+    setError({ ...error, profile: "" });
   };
+
+  const handleFileChange = (e) => handleFile(e.target.files[0]);
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    handleFile(e.dataTransfer.files[0]);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => setIsDragging(false);
 
   const handleDateChange = (e) => {
     const { name, value } = e.target;
     setFormValues({ ...formValues, [name]: value });
-
-    // өдөр сонгосон бол error арилгана
-    setError((prev) => ({ ...prev, birthday: "" }));
+    setError({ ...error, birthday: "" });
   };
 
   const calculateAge = (birthDate) => {
     const today = new Date();
     const birth = new Date(birthDate);
-
     let age = today.getFullYear() - birth.getFullYear();
     const monthDiff = today.getMonth() - birth.getMonth();
-
-    if (
-      monthDiff < 0 ||
-      (monthDiff === 0 && today.getDate() < birth.getDate())
-    ) {
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate()))
       age--;
-    }
-
     return age;
   };
 
   const handleSubmit = () => {
-    let newErrors = {};
+    const newErrors = {};
 
-    // ✅ Profile зураг шалгах
-    if (!formValues.profile) {
+    if (!formValues.profile || !(formValues.profile instanceof File))
       newErrors.profile = "Зураг оруулна уу";
-    }
 
-    // ✅ Birthday шалгах
-    if (!formValues.birthday) {
-      newErrors.birthday = "Он сар өдрөө оруулна уу";
-    } else {
+    if (!formValues.birthday) newErrors.birthday = "Он сар өдрөө оруулна уу";
+    else {
       const selectedDate = new Date(formValues.birthday);
       const today = new Date();
-
-      // Future date шалгах
-      if (selectedDate > today) {
+      if (selectedDate > today)
         newErrors.birthday = "Ирээдүйн огноо сонгох боломжгүй";
-      }
-
-      // 18 нас шалгах
-      const age = calculateAge(formValues.birthday);
-      if (age < 18) {
+      if (calculateAge(formValues.birthday) < 18)
         newErrors.birthday = "Та 18 ба түүнээс дээш настай байх ёстой";
-      }
     }
 
-    // Error set хийх
     setError(newErrors);
-
-    // Алдаа байхгүй бол continue
-    if (Object.keys(newErrors).length === 0) {
-      handleClick();
-    }
+    if (Object.keys(newErrors).length === 0) handleClick();
   };
 
   return (
@@ -104,7 +86,7 @@ export default function ProfileImage({
       className="flex justify-center"
     >
       <div className="w-screen h-screen flex items-center justify-center bg-blue-50">
-        <div className="bg-white w-[480px] flex gap-8 flex-col items-center h-[655px] p-6">
+        <div className="bg-white w-[480px] flex flex-col items-center h-[655px] p-6">
           {/* Header */}
           <div className="w-[416px] h-[129px] flex flex-col justify-center gap-2">
             <img
@@ -119,35 +101,30 @@ export default function ProfileImage({
           </div>
 
           {/* Date input */}
-          <div className="w-[416px] flex flex-col gap-2">
-            <p>Date of birth</p>
+          <div className="w-[416px] flex flex-col gap-1 mt-4">
+            <p>Date of birth *</p>
             <input
               type="date"
               name="birthday"
               value={formValues.birthday}
               onChange={handleDateChange}
-              max={new Date().toISOString().split("T")[0]} // future date blocked
-              className={`w-full border rounded p-3 focus:outline-none ${
-                error.birthday ? "border-red-500" : "border-gray-300"
-              }`}
+              max={new Date().toISOString().split("T")[0]}
+              className={`w-full border rounded p-3 focus:outline-none ${error.birthday ? "border-red-500" : "border-gray-300"}`}
             />
-            {/* Birthday error */}
             {error.birthday && (
               <p className="text-red-500 text-sm">{error.birthday}</p>
             )}
           </div>
 
           {/* Upload */}
-          <div>
-            <label
-              htmlFor="profile-upload"
-              className={`w-[416px] h-[200px] flex items-center justify-center border-2 rounded-lg cursor-pointer ${
-                error.profile
-                  ? "border-red-500 bg-red-50"
-                  : preview
-                    ? "border-blue-500 bg-blue-50"
-                    : "border-gray-300 bg-gray-50"
-              } hover:border-blue-600 hover:bg-blue-100 transition-all duration-200 mb-4`}
+          <div className="w-[416px] mt-4 flex flex-col gap-1">
+            <p>Profile image *</p>
+            <div
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onClick={() => document.getElementById("profile-upload").click()} // click-ийг шиднэ
+              className={`w-full h-[200px] flex items-center justify-center border-2 rounded-lg cursor-pointer ${error.profile ? "border-red-500 bg-red-50" : preview ? "border-blue-500 bg-blue-50" : "border-gray-300 bg-gray-50"} ${isDragging ? "bg-blue-100" : ""} transition-all duration-200`}
             >
               {preview ? (
                 <img
@@ -156,24 +133,25 @@ export default function ProfileImage({
                   className="w-full h-full object-cover rounded-lg"
                 />
               ) : (
-                <span className="text-gray-400">Click to upload image</span>
+                <span className="text-gray-400">
+                  Drag & Drop or Click to upload image
+                </span>
               )}
-            </label>
-            <input
-              id="profile-upload"
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleFileChange}
-            />
-            {/* Profile error */}
+              <input
+                id="profile-upload"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+            </div>
             {error.profile && (
               <p className="text-red-500 text-sm mt-1">{error.profile}</p>
             )}
           </div>
 
           {/* Buttons */}
-          <div className="flex gap-4 px-8">
+          <div className="flex gap-4 mt-6">
             <button
               onClick={handlePrev}
               className="w-[128px] h-[44px] border border-[#CBD5E1] rounded"
